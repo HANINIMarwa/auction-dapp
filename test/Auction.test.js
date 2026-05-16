@@ -1,0 +1,61 @@
+const { expect } = require("chai");
+const { ethers } = require("hardhat");
+
+describe("Auction Contract", function () {
+
+  let auction, seller, bidder1, bidder2;
+  const STARTING_PRICE = ethers.parseEther("0.1");
+  const DURATION = 10; // 10 minutes
+
+  beforeEach(async function () {
+    [seller, bidder1, bidder2] = await ethers.getSigners();
+    const AuctionFactory = await ethers.getContractFactory("Auction");
+    auction = await AuctionFactory.connect(seller).deploy(
+      "MacBook Pro 2024",
+      "16GB RAM, SSD 512GB",
+      STARTING_PRICE,
+      DURATION
+    );
+  });
+
+  it("1. Should initialize the auction correctly", async function () {
+    expect(await auction.itemName()).to.equal("MacBook Pro 2024");
+    expect(await auction.seller()).to.equal(seller.address);
+    expect(await auction.ended()).to.equal(false);
+    console.log("   Seller:", seller.address);
+    console.log("   Item:", await auction.itemName());
+  });
+
+  it("2. Should accept a valid bid", async function () {
+    const bidAmount = ethers.parseEther("0.5");
+    await auction.connect(bidder1).placeBid({ value: bidAmount });
+    expect(await auction.highestBid()).to.equal(bidAmount);
+    expect(await auction.highestBidder()).to.equal(bidder1.address);
+    console.log("   Highest bid:", ethers.formatEther(bidAmount), "ETH");
+  });
+
+  it("3. Should reject a bid below the minimum price", async function () {
+    const lowBid = ethers.parseEther("0.05");
+    await expect(
+      auction.connect(bidder1).placeBid({ value: lowBid })
+    ).to.be.revertedWith("Bid is below the minimum price");
+    console.log("   Low bid correctly rejected");
+  });
+
+  it("4. Should handle overbids correctly", async function () {
+    await auction.connect(bidder1).placeBid({ value: ethers.parseEther("0.5") });
+    await auction.connect(bidder2).placeBid({ value: ethers.parseEther("1.0") });
+    expect(await auction.highestBidder()).to.equal(bidder2.address);
+    console.log("   New leader: bidder2");
+  });
+
+  it("5. Should refund losing bidders", async function () {
+    await auction.connect(bidder1).placeBid({ value: ethers.parseEther("0.5") });
+    await auction.connect(bidder2).placeBid({ value: ethers.parseEther("1.0") });
+    // bidder1 can withdraw since they lost
+    await auction.connect(bidder1).withdraw();
+    expect(await auction.bids(bidder1.address)).to.equal(0n);
+    console.log("   Refund of bidder1 successful");
+  });
+
+});
