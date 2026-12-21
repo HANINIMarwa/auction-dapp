@@ -58,4 +58,23 @@ describe("Auction Contract", function () {
     console.log("   Refund of bidder1 successful");
   });
 
+  it("6. Should not let the winner withdraw the winning bid after the auction ends", async function () {
+    await auction.connect(bidder1).placeBid({ value: ethers.parseEther("0.5") });
+    await auction.connect(bidder2).placeBid({ value: ethers.parseEther("1.0") });
+
+    await ethers.provider.send("evm_increaseTime", [DURATION * 60]);
+    await ethers.provider.send("evm_mine", []);
+    await auction.endAuction();
+
+    // The winning bid was paid to the seller, so the winner has nothing to withdraw
+    expect(await auction.bids(bidder2.address)).to.equal(0n);
+    await expect(
+      auction.connect(bidder2).withdraw()
+    ).to.be.revertedWith("Nothing to refund");
+
+    // The losing bidder can still get the full refund
+    await auction.connect(bidder1).withdraw();
+    expect(await ethers.provider.getBalance(await auction.getAddress())).to.equal(0n);
+  });
+
 });

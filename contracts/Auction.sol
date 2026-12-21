@@ -76,6 +76,8 @@ contract Auction {
 
     function endAuction() external onlyAfterEnd onlyNotEnded {
         ended = true;
+        // The winning bid goes to the seller, so it must not stay refundable
+        bids[highestBidder] = 0;
         emit AuctionEnded(highestBidder, highestBid);
         if (highestBid > 0) {
             seller.transfer(highestBid);
