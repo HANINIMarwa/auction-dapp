@@ -16,4 +16,7 @@ async function main() {
   console.log("Contrat deploye a :", await auction.getAddress());
 }
 
-main().catch(console.error);
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

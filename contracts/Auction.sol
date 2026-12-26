@@ -47,6 +47,7 @@ contract Auction {
         uint256 _startingPrice,
         uint256 _durationInMinutes
     ) {
+        require(_durationInMinutes > 0, "Duration must be positive");
         seller          = payable(msg.sender);
         itemName        = _itemName;
         itemDescription = _itemDescription;
@@ -80,7 +81,10 @@ contract Auction {
         bids[highestBidder] = 0;
         emit AuctionEnded(highestBidder, highestBid);
         if (highestBid > 0) {
-            seller.transfer(highestBid);
+            // call() and not transfer(): a seller that is a contract may need more gas.
+            // It is safe because the auction is already marked as ended.
+            (bool paid, ) = seller.call{value: highestBid}("");
+            require(paid, "Payment to the seller failed");
         }
     }
 
@@ -92,13 +96,15 @@ contract Auction {
         uint256 amount = bids[msg.sender];
         require(amount > 0, "Nothing to refund");
 
+        // The bid is set to zero before the payment, so it cannot be refunded twice
         bids[msg.sender] = 0;
-        payable(msg.sender).transfer(amount);
-
         emit Refunded(msg.sender, amount);
+
+        (bool paid, ) = payable(msg.sender).call{value: amount}("");
+        require(paid, "Refund failed");
     }
 
-    function getTimeRemaining() external view returns (uint256) {
+    function getTimeRemaining() public view returns (uint256) {
         if (block.timestamp >= auctionEndTime) return 0;
         return auctionEndTime - block.timestamp;
     }
@@ -108,26 +114,22 @@ contract Auction {
     }
 
     function getAuctionInfo() external view returns (
-    string memory name,
-    string memory description,
-    uint256 minPrice,
-    uint256 currentBid,
-    address currentWinner,
-    uint256 timeLeft,
-    bool isEnded
-) {
-    uint256 remaining = 0;
-    if (block.timestamp < auctionEndTime) {
-        remaining = auctionEndTime - block.timestamp;
+        string memory name,
+        string memory description,
+        uint256 minPrice,
+        uint256 currentBid,
+        address currentWinner,
+        uint256 timeLeft,
+        bool isEnded
+    ) {
+        return (
+            itemName,
+            itemDescription,
+            startingPrice,
+            highestBid,
+            highestBidder,
+            getTimeRemaining(),
+            ended
+        );
     }
-    return (
-        itemName,
-        itemDescription,
-        startingPrice,
-        highestBid,
-        highestBidder,
-        remaining,
-        ended
-    );
-}
 }
