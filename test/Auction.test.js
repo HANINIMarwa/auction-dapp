@@ -77,4 +77,41 @@ describe("Auction Contract", function () {
     expect(await ethers.provider.getBalance(await auction.getAddress())).to.equal(0n);
   });
 
+  // Moves the local blockchain after the end of the auction
+  async function goToEnd() {
+    await ethers.provider.send("evm_increaseTime", [DURATION * 60]);
+    await ethers.provider.send("evm_mine", []);
+  }
+
+  it("7. Should refuse to close the auction before the end", async function () {
+    await expect(auction.endAuction()).to.be.revertedWith("Auction is still ongoing");
+  });
+
+  it("8. Should pay the highest bid to the seller, only once", async function () {
+    const bid = ethers.parseEther("1.0");
+    await auction.connect(bidder1).placeBid({ value: bid });
+    await goToEnd();
+
+    // Anyone can close the auction, the money always goes to the seller
+    const closing = auction.connect(bidder2).endAuction();
+    await expect(closing).to.changeEtherBalances([seller, auction], [bid, -bid]);
+    await expect(closing).to.emit(auction, "AuctionEnded").withArgs(bidder1.address, bid);
+
+    await expect(auction.endAuction()).to.be.revertedWith("Auction already finalized");
+  });
+
+  it("9. Should close an auction without any bid", async function () {
+    await goToEnd();
+    await expect(auction.endAuction())
+      .to.emit(auction, "AuctionEnded")
+      .withArgs(ethers.ZeroAddress, 0n);
+  });
+
+  it("10. Should reject a bid after the end", async function () {
+    await goToEnd();
+    await expect(
+      auction.connect(bidder1).placeBid({ value: STARTING_PRICE })
+    ).to.be.revertedWith("Auction has already ended");
+  });
+
 });
