@@ -1,5 +1,6 @@
 const { expect } = require("chai");
 const { ethers } = require("hardhat");
+const { anyValue } = require("@nomicfoundation/hardhat-chai-matchers/withArgs");
 
 describe("Auction Contract", function () {
 
@@ -112,6 +113,56 @@ describe("Auction Contract", function () {
     await expect(
       auction.connect(bidder1).placeBid({ value: STARTING_PRICE })
     ).to.be.revertedWith("Auction has already ended");
+  });
+
+  it("11. Should reject a bid that does not beat the highest bid", async function () {
+    await auction.connect(bidder1).placeBid({ value: ethers.parseEther("0.5") });
+    await expect(
+      auction.connect(bidder2).placeBid({ value: ethers.parseEther("0.5") })
+    ).to.be.revertedWith("Bid is too low");
+  });
+
+  it("12. Should add up the payments of a bidder and refund them together", async function () {
+    await auction.connect(bidder1).placeBid({ value: ethers.parseEther("0.5") });
+    await auction.connect(bidder2).placeBid({ value: ethers.parseEther("0.6") });
+
+    const total = ethers.parseEther("0.8");
+    await expect(auction.connect(bidder1).placeBid({ value: ethers.parseEther("0.3") }))
+      .to.emit(auction, "NewBid")
+      .withArgs(bidder1.address, total, anyValue);
+    expect(await auction.highestBid()).to.equal(total);
+    expect(await auction.getBidCount()).to.equal(3n);
+
+    await auction.connect(bidder2).placeBid({ value: ethers.parseEther("0.4") });
+    const refund = auction.connect(bidder1).withdraw();
+    await expect(refund).to.changeEtherBalance(bidder1, total);
+    await expect(refund).to.emit(auction, "Refunded").withArgs(bidder1.address, total);
+  });
+
+  it("13. Should refuse a withdrawal by the leader or by someone who did not bid", async function () {
+    await auction.connect(bidder1).placeBid({ value: STARTING_PRICE });
+    await expect(auction.connect(bidder1).withdraw()).to.be.revertedWith(
+      "Winner cannot withdraw during an active auction"
+    );
+    await expect(auction.connect(bidder2).withdraw()).to.be.revertedWith("Nothing to refund");
+  });
+
+  it("14. Should describe the auction while it runs and after the end", async function () {
+    await auction.connect(bidder1).placeBid({ value: STARTING_PRICE });
+    let info = await auction.getAuctionInfo();
+    expect(info.name).to.equal("MacBook Pro 2024");
+    expect(info.minPrice).to.equal(STARTING_PRICE);
+    expect(info.currentBid).to.equal(STARTING_PRICE);
+    expect(info.currentWinner).to.equal(bidder1.address);
+    expect(info.timeLeft).to.equal(await auction.getTimeRemaining());
+    expect(info.timeLeft).to.be.within(1n, BigInt(DURATION * 60));
+    expect(info.isEnded).to.equal(false);
+
+    await goToEnd();
+    await auction.endAuction();
+    info = await auction.getAuctionInfo();
+    expect(info.timeLeft).to.equal(0n);
+    expect(info.isEnded).to.equal(true);
   });
 
 });
