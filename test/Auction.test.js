@@ -165,4 +165,37 @@ describe("Auction Contract", function () {
     expect(info.isEnded).to.equal(true);
   });
 
+  describe("With a wallet that is a contract", function () {
+    let wallet;
+
+    beforeEach(async function () {
+      wallet = await (await ethers.getContractFactory("WalletContract")).deploy();
+    });
+
+    it("15. Should pay a seller that is a contract", async function () {
+      await wallet.createAuction();
+      const sale = await ethers.getContractAt("Auction", await wallet.auction());
+      const bid = ethers.parseEther("1.0");
+      await sale.connect(bidder1).placeBid({ value: bid });
+      await goToEnd();
+      await expect(sale.endAuction()).to.changeEtherBalance(wallet, bid);
+    });
+
+    it("16. Should refund a bidder that is a contract", async function () {
+      const bid = ethers.parseEther("0.5");
+      await wallet.join(auction, false, { value: bid });
+      await auction.connect(bidder1).placeBid({ value: ethers.parseEther("1.0") });
+      await expect(wallet.withdraw()).to.changeEtherBalance(wallet, bid);
+    });
+
+    it("17. Should not refund twice a bidder that calls withdraw again", async function () {
+      const bid = ethers.parseEther("0.5");
+      await wallet.join(auction, true, { value: bid });
+      await auction.connect(bidder1).placeBid({ value: ethers.parseEther("1.0") });
+      await expect(wallet.withdraw()).to.changeEtherBalance(wallet, bid);
+      expect(await wallet.payments()).to.equal(1n);
+      expect(await wallet.attackSucceeded()).to.equal(false);
+    });
+  });
+
 });

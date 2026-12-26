@@ -80,7 +80,10 @@ contract Auction {
         bids[highestBidder] = 0;
         emit AuctionEnded(highestBidder, highestBid);
         if (highestBid > 0) {
-            seller.transfer(highestBid);
+            // call() and not transfer(): a seller that is a contract may need more gas.
+            // It is safe because the auction is already marked as ended.
+            (bool paid, ) = seller.call{value: highestBid}("");
+            require(paid, "Payment to the seller failed");
         }
     }
 
@@ -92,10 +95,12 @@ contract Auction {
         uint256 amount = bids[msg.sender];
         require(amount > 0, "Nothing to refund");
 
+        // The bid is set to zero before the payment, so it cannot be refunded twice
         bids[msg.sender] = 0;
-        payable(msg.sender).transfer(amount);
-
         emit Refunded(msg.sender, amount);
+
+        (bool paid, ) = payable(msg.sender).call{value: amount}("");
+        require(paid, "Refund failed");
     }
 
     function getTimeRemaining() external view returns (uint256) {
