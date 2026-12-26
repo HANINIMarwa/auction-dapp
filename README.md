@@ -17,7 +17,7 @@ Solidity 0.8.19, Hardhat, ethers.js, Chai
 
 ```bash
 npm install
-npx hardhat test                                       # runs the 6 tests
+npx hardhat test                                       # runs the 18 tests
 npx hardhat node                                       # local blockchain, keep it open
 npx hardhat run scripts/deploy.js --network localhost  # in a new terminal
 ```

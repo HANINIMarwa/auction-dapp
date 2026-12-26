@@ -24,7 +24,7 @@ sequenceDiagram
 
 | Function | Who | What it does |
 | --- | --- | --- |
-| `constructor(itemName, itemDescription, startingPrice, durationInMinutes)` | seller | Creates the auction; the deployer becomes the seller. |
+| `constructor(itemName, itemDescription, startingPrice, durationInMinutes)` | seller | Creates the auction; the deployer becomes the seller. The duration must be positive. |
 | `placeBid()` *payable* | anyone, before end | Adds `msg.value` to the bidder's total. Each payment must be ≥ the starting price, and the new total must be > the current highest bid. |
 | `endAuction()` | anyone, after end | Finalizes once and transfers the highest bid to the seller. |
 | `withdraw()` | outbid bidders | Returns the caller's deposited bids. The current highest bidder cannot withdraw before the auction is closed. |
@@ -37,7 +37,7 @@ Events: `NewBid`, `AuctionEnded`, `Refunded`. Access rules are enforced with the
 
 `scripts/deploy.js` deploys a sample item with a 0.1 ETH minimum and a 30-minute duration.
 
-On Windows, `start.bat` frees port 8545, starts the local node, deploys the contract and copies the ABI to a sibling `auction-frontend` project. That front end is not in this repository.
+On Windows, `start.bat` frees port 8545, starts the local node, deploys the contract and copies the ABI to a sibling `auction-frontend` project if it exists. That front end is not in this repository.
 
 ## Tests (`test/Auction.test.js`)
 
@@ -47,11 +47,31 @@ On Windows, `start.bat` frees port 8545, starts the local node, deploys the cont
 4. Handles overbids correctly
 5. Refunds losing bidders
 6. Does not let the winner withdraw the winning bid after the auction ends
+7. Refuses to close the auction before the end
+8. Pays the highest bid to the seller, only once
+9. Closes an auction without any bid
+10. Rejects a bid after the end
+11. Rejects a bid that does not beat the highest bid
+12. Adds up the payments of a bidder and refunds them together
+13. Refuses a withdrawal by the leader or by someone who did not bid
+14. Describes the auction while it runs and after the end
+15. Pays a seller that is a contract
+16. Refunds a bidder that is a contract
+17. Does not refund twice a bidder that calls `withdraw` again
+18. Refuses an auction without duration
+
+GitHub Actions runs them on every pull request.
+
+## Limits
+
+- A seller that is a contract and refuses ETH blocks the payment: the highest bid then stays in the auction contract.
+- The contract has not been audited. Use it on a local or test network.
 
 ## Project structure
 
 ```
 contracts/Auction.sol   the auction contract
+contracts/test/         a wallet contract, used only by the tests
 scripts/deploy.js       deployment script
 test/Auction.test.js    Hardhat + Chai tests
 start.bat               local node + deploy + ABI copy (Windows)
