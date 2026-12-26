@@ -47,6 +47,7 @@ contract Auction {
         uint256 _startingPrice,
         uint256 _durationInMinutes
     ) {
+        require(_durationInMinutes > 0, "Duration must be positive");
         seller          = payable(msg.sender);
         itemName        = _itemName;
         itemDescription = _itemDescription;

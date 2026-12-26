@@ -198,4 +198,11 @@ describe("Auction Contract", function () {
     });
   });
 
+  it("18. Should refuse an auction without duration", async function () {
+    const AuctionFactory = await ethers.getContractFactory("Auction");
+    await expect(
+      AuctionFactory.deploy("Item", "Description", STARTING_PRICE, 0)
+    ).to.be.revertedWith("Duration must be positive");
+  });
+
 });
