@@ -104,7 +104,7 @@ contract Auction {
         require(paid, "Refund failed");
     }
 
-    function getTimeRemaining() external view returns (uint256) {
+    function getTimeRemaining() public view returns (uint256) {
         if (block.timestamp >= auctionEndTime) return 0;
         return auctionEndTime - block.timestamp;
     }
@@ -114,26 +114,22 @@ contract Auction {
     }
 
     function getAuctionInfo() external view returns (
-    string memory name,
-    string memory description,
-    uint256 minPrice,
-    uint256 currentBid,
-    address currentWinner,
-    uint256 timeLeft,
-    bool isEnded
-) {
-    uint256 remaining = 0;
-    if (block.timestamp < auctionEndTime) {
-        remaining = auctionEndTime - block.timestamp;
+        string memory name,
+        string memory description,
+        uint256 minPrice,
+        uint256 currentBid,
+        address currentWinner,
+        uint256 timeLeft,
+        bool isEnded
+    ) {
+        return (
+            itemName,
+            itemDescription,
+            startingPrice,
+            highestBid,
+            highestBidder,
+            getTimeRemaining(),
+            ended
+        );
     }
-    return (
-        itemName,
-        itemDescription,
-        startingPrice,
-        highestBid,
-        highestBidder,
-        remaining,
-        ended
-    );
-}
 }
